@@ -100,3 +100,25 @@ test("if invalid value, return false", function () {
 
   assert.strictEqual(integrityMetadata.match("md5\0/..invalid-value"), false);
 });
+
+test("match with the public key", function () {
+  const integrityMetadataSet = new IntegrityMetadataSet(`
+ed25519-JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=
+sha256-MV9b23bQeMQ7isAGTkoBZGErH853yGk0W/yUx1iU7dM=
+sha384-VbxVaw0v4Pzlgrpf4Huq//A1ZTY4x6wNVJTCpkwL6hzFczHHwSpFzbyn9MNKCJ7r
+ed25519-xDnP380zcL4rJ76rXYjeHlfMyPZEOqpJYjsjEppbuXE=
+`);
+
+  assert.strictEqual(
+    integrityMetadataSet.match(
+      "ed25519-xDnP380zcL4rJ76rXYjeHlfMyPZEOqpJYjsjEppbuXE=",
+    ),
+    true,
+  );
+  assert.strictEqual(
+    integrityMetadataSet.match(
+      "ed25519-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    ),
+    false,
+  );
+});

@@ -80,3 +80,30 @@ test("if invalid value, return false", function () {
     false,
   );
 });
+
+test("if the public keys match, return true", function () {
+  const integrityMetadata = new IntegrityMetadata(
+    "ed25519-JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=",
+  );
+
+  assert.strictEqual(
+    integrityMetadata.match({
+      alg: "ed25519",
+      val: "JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=",
+    }),
+    true,
+  );
+});
+
+test("if the public keys are different, return false", function () {
+  const integrityMetadata = new IntegrityMetadata(
+    "ed25519-JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=",
+  );
+
+  assert.strictEqual(
+    integrityMetadata.match(
+      "ed25519-xDnP380zcL4rJ76rXYjeHlfMyPZEOqpJYjsjEppbuXE=",
+    ),
+    false,
+  );
+});

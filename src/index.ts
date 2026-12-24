@@ -19,6 +19,23 @@ export const supportedHashAlgorithms = {
 } as const satisfies Record<HashAlgorithm, string>;
 
 /**
+ * Represents the available signature algorithms used for Signature-based Integrity.
+ * @see {@link https://wicg.github.io/signature-based-sri/#parsing}
+ * @experimental
+ */
+export type SignatureAlgorithm = "ed25519";
+
+/**
+ * A constant object defining the supported signature algorithms and their corresponding string
+ * representations in Web Crypto APIs.
+ * @experimental
+ */
+export const supportedSignatureAlgorithms = {
+  /** Ed25519 signature algorithm */
+  ed25519: "Ed25519",
+} as const satisfies Record<SignatureAlgorithm, string>;
+
+/**
  * A union type representing either an empty string or a valid hash algorithm.
  * The empty string is used when no hash algorithm is selected or is considered equal.
  */
@@ -62,11 +79,15 @@ export function getPrioritizedHashAlgorithm(
   return a < b ? b : a;
 }
 
+function isSupportedAlgorithm(alg: string): boolean {
+  return alg in supportedHashAlgorithms || alg in supportedSignatureAlgorithms;
+}
+
 /**
  * Regular expression for matching integrity metadata format.
  */
 export const IntegrityMetadataRegex =
-  /^(?<alg>sha256|sha384|sha512)-(?<val>(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?)(?:[?](?<opt>[\x21-\x7e]*))?$/;
+  /^(?<alg>sha256|sha384|sha512|ed25519)-(?<val>(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?)(?:[?](?<opt>[\x21-\x7e]*))?$/;
 
 /**
  * Regular expression for separating integrity metadata.
@@ -78,21 +99,22 @@ export const SeparatorRegex = /[^\x21-\x7e]+/;
  * Integrity.
  */
 export type IntegrityMetadataLike = {
-  /** Hash algorithm */
-  alg: PrioritizedHashAlgorithm;
-  /** The base64-encoded hash value of the resource */
+  /** Hash algorithm or signature algorithm */
+  alg: PrioritizedHashAlgorithm | SignatureAlgorithm;
+  /** The base64-encoded hash value of the resource, or the base64-encoded raw public key */
   val: string;
   /** Optional additional attributes */
   opt?: string[];
 };
 
 /**
- * Class representing integrity metadata, consisting of a hash algorithm and hash value.
+ * Class representing integrity metadata, consisting of a hash algorithm and hash value, or a
+ * signature algorithm and public key.
  */
 export class IntegrityMetadata implements IntegrityMetadataLike {
-  /** Hash algorithm */
-  alg: PrioritizedHashAlgorithm;
-  /** The base64-encoded hash value of the resource */
+  /** Hash algorithm or signature algorithm */
+  alg: PrioritizedHashAlgorithm | SignatureAlgorithm;
+  /** The base64-encoded hash value of the resource, or the base64-encoded raw public key */
   val: string;
   /** Optional additional attributes */
   opt: string[];
@@ -126,13 +148,15 @@ export class IntegrityMetadata implements IntegrityMetadataLike {
       opt,
     } = IntegrityMetadataRegex.exec(integrityString)?.groups ?? {};
 
-    this.alg = alg as PrioritizedHashAlgorithm;
+    this.alg = alg as PrioritizedHashAlgorithm | SignatureAlgorithm;
     this.val = val;
     this.opt = opt?.split("?") ?? [];
   }
 
   /**
    * Compares the current integrity metadata with another object or string.
+   *
+   * For signature algorithms, this only compares public keys. It does not verify any signature.
    * @param integrity The integrity metadata to compare with.
    * @returns `true` if the integrity metadata matches, `false` otherwise.
    * @example
@@ -153,7 +177,7 @@ export class IntegrityMetadata implements IntegrityMetadataLike {
     const { alg, val } = new IntegrityMetadata(integrity);
     if (!alg) return false;
     if (!val) return false;
-    if (!(alg in supportedHashAlgorithms)) return false;
+    if (!isSupportedAlgorithm(alg)) return false;
     return alg === this.alg && val === this.val;
   }
 
@@ -188,7 +212,7 @@ export class IntegrityMetadata implements IntegrityMetadataLike {
   static stringify({ alg, val, opt = [] }: IntegrityMetadataLike): string {
     if (!alg) return "";
     if (!val) return "";
-    if (!(alg in supportedHashAlgorithms)) return "";
+    if (!isSupportedAlgorithm(alg)) return "";
     return `${alg}-${[val, ...opt].join("?")}`;
   }
 }
@@ -206,11 +230,44 @@ export class IntegrityMetadata implements IntegrityMetadataLike {
  * const integrityMetadata = await createIntegrityMetadata("sha256", data);
  * ```
  */
-export async function createIntegrityMetadata(
+export function createIntegrityMetadata(
   hashAlgorithm: HashAlgorithm,
   data: ArrayBuffer,
-  opt: string[] = [],
+  opt?: string[],
+): Promise<IntegrityMetadata>;
+/**
+ * Asynchronously creates an `IntegrityMetadata` object from an Ed25519 public key.
+ * @see {@link https://wicg.github.io/signature-based-sri/}
+ * @param publicKey The extractable Ed25519 public key.
+ * @param opt Optional additional attributes.
+ * @returns A promise that resolves to an `IntegrityMetadata` object.
+ * @throws {TypeError} If the key is not an Ed25519 public key.
+ * @experimental
+ * @example
+ * ```js
+ * const { publicKey } = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
+ * const integrityMetadata = await createIntegrityMetadata(publicKey);
+ * ```
+ */
+export function createIntegrityMetadata(
+  publicKey: CryptoKey,
+  opt?: string[],
+): Promise<IntegrityMetadata>;
+export async function createIntegrityMetadata(
+  ...args:
+    | [hashAlgorithm: HashAlgorithm, data: ArrayBuffer, opt?: string[]]
+    | [publicKey: CryptoKey, opt?: string[]]
 ): Promise<IntegrityMetadata> {
+  if (typeof args[0] !== "string") {
+    const [publicKey, opt] = args as [CryptoKey, string[]?];
+    return createSignatureIntegrityMetadata(publicKey, opt);
+  }
+
+  const [hashAlgorithm, data, opt = []] = args as [
+    HashAlgorithm,
+    ArrayBuffer,
+    string[]?,
+  ];
   const alg = hashAlgorithm.toLowerCase() as HashAlgorithm;
 
   if (!(alg in supportedHashAlgorithms)) {
@@ -219,10 +276,30 @@ export async function createIntegrityMetadata(
 
   const hashAlgorithmIdentifier = supportedHashAlgorithms[alg];
   const arrayBuffer = await crypto.subtle.digest(hashAlgorithmIdentifier, data);
-  const val = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+  const val = encodeBase64(arrayBuffer);
   const integrity = IntegrityMetadata.stringify({ alg, val, opt });
 
   return new IntegrityMetadata(integrity);
+}
+
+async function createSignatureIntegrityMetadata(
+  publicKey: CryptoKey,
+  opt: string[] = [],
+): Promise<IntegrityMetadata> {
+  if (
+    publicKey.type !== "public" ||
+    publicKey.algorithm.name !== supportedSignatureAlgorithms.ed25519
+  ) {
+    throw new TypeError("The key must be an Ed25519 public key.");
+  }
+
+  const val = encodeBase64(await crypto.subtle.exportKey("raw", publicKey));
+
+  return new IntegrityMetadata({ alg: "ed25519", val, opt });
+}
+
+function encodeBase64(data: ArrayBuffer): string {
+  return btoa(String.fromCharCode(...new Uint8Array(data)));
 }
 
 /**
@@ -234,8 +311,8 @@ export type IntegrityMetadataSetOptions = {
 };
 
 /**
- * Class representing a set of integrity metadata, used for managing multiple hash algorithms and
- * their associated metadata.
+ * Class representing a set of integrity metadata, used for managing multiple hash algorithms,
+ * signature algorithms, and their associated metadata.
  */
 export class IntegrityMetadataSet {
   #set: ReadonlyArray<IntegrityMetadata>;
@@ -318,13 +395,44 @@ export class IntegrityMetadataSet {
   }
 
   /**
+   * The subset of hash-based integrity metadata.
+   * @see {@link https://wicg.github.io/signature-based-sri/#parsing}
+   * @experimental
+   */
+  get hashes(): IntegrityMetadataSet {
+    return this.#filter(({ alg }) => alg in supportedHashAlgorithms);
+  }
+
+  /**
+   * The subset of signature-based integrity metadata.
+   *
+   * If both `hashes` and `signatures` are non-empty, a resource is required to satisfy both.
+   * @see {@link https://wicg.github.io/signature-based-sri/#matching}
+   * @experimental
+   */
+  get signatures(): IntegrityMetadataSet {
+    return this.#filter(({ alg }) => alg in supportedSignatureAlgorithms);
+  }
+
+  #filter(
+    predicate: (integrityMetadata: IntegrityMetadata) => boolean,
+  ): IntegrityMetadataSet {
+    return new IntegrityMetadataSet(this.#set.filter(predicate), {
+      getPrioritizedHashAlgorithm: this.#getPrioritizedHashAlgorithm,
+    });
+  }
+
+  /**
    * The strongest (most secure) integrity metadata from the set.
+   *
+   * Hashes and signatures are not comparable, so the strongest hashes are followed by all the
+   * signatures, as Ed25519 is the only supported signature algorithm.
    * @see {@link https://www.w3.org/TR/SRI/#get-the-strongest-metadata-from-set}
    */
   get strongest(): IntegrityMetadataSet {
     let strongest = new IntegrityMetadataSet([]);
 
-    for (const integrityMetadata of this.#set) {
+    for (const integrityMetadata of this.hashes) {
       const [{ alg } = new IntegrityMetadata("")] = strongest;
 
       const prioritizedHashAlgorithm = this.#getPrioritizedHashAlgorithm(
@@ -347,14 +455,14 @@ export class IntegrityMetadataSet {
       }
     }
 
-    return strongest;
+    return new IntegrityMetadataSet([...strongest, ...this.signatures]);
   }
 
   /**
    * Returns an array of the strongest supported hash algorithms in the set.
    */
   get strongestHashAlgorithms(): ReadonlyArray<HashAlgorithm> {
-    const strongestHashAlgorithms = [...this.strongest]
+    const strongestHashAlgorithms = [...this.strongest.hashes]
       .map(({ alg }) => alg as HashAlgorithm)
       .filter(Boolean);
 
@@ -363,6 +471,8 @@ export class IntegrityMetadataSet {
 
   /**
    * Checks if a given integrity metadata object or string matches any in the set.
+   *
+   * For signature algorithms, this only compares public keys. It does not verify any signature.
    * @param integrity The integrity metadata to match.
    * @returns `true` if the integrity metadata matches, `false` otherwise.
    * @example

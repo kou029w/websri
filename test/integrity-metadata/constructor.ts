@@ -110,3 +110,28 @@ test("discards invalid values in a list of multiple inputs", function () {
 
   assert.deepEqual(integrityMetadata, new IntegrityMetadata(""));
 });
+
+test("supports Ed25519 public key", function () {
+  const integrityMetadata = new IntegrityMetadata(
+    "ed25519-JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=",
+  );
+
+  assert.deepEqual(integrityMetadata, {
+    alg: "ed25519",
+    val: "JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=",
+    opt: [],
+  });
+});
+
+test("accepts an object with Ed25519 public key as input", function () {
+  const integrityMetadata = new IntegrityMetadata({
+    alg: "ed25519",
+    val: "JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=",
+    opt: ["foo"],
+  });
+
+  assert.strictEqual(
+    integrityMetadata.toString(),
+    "ed25519-JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=?foo",
+  );
+});

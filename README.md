@@ -38,6 +38,33 @@ console.log(integrityMetadata.toString());
 // sha256-MV9b23bQeMQ7isAGTkoBZGErH853yGk0W/yUx1iU7dM=
 ```
 
+### Signature-based Integrity (experimental)
+
+[Signature-based Integrity](https://wicg.github.io/signature-based-sri/) with an Ed25519 public key:
+
+```ts
+import { createIntegrityMetadata, IntegrityMetadataSet } from "websri";
+
+const { publicKey } = await crypto.subtle.generateKey("Ed25519", true, [
+  "sign",
+  "verify",
+]);
+const signatureMetadata = await createIntegrityMetadata(publicKey);
+
+console.log(signatureMetadata.toString());
+// ed25519-[base64-encoded public key]
+
+const set = new IntegrityMetadataSet([
+  "sha256-MV9b23bQeMQ7isAGTkoBZGErH853yGk0W/yUx1iU7dM=",
+  signatureMetadata,
+]);
+
+set.hashes; // sha256-...
+set.signatures; // ed25519-...
+```
+
+`websri` handles integrity metadata only. `match()` compares public keys and does not verify the `Signature` header of a response. If both `hashes` and `signatures` are non-empty, a resource is required to satisfy both.
+
 ## Documentation
 
 [API Reference](https://www.jsdocs.io/package/websri)
