@@ -7,6 +7,9 @@ on:
         description: '"auto" to determine via changie; "major", "minor", "patch"; or specify version'
         default: auto
         required: true
+permissions:
+  contents: read
+
 jobs:
   main:
     if: github.ref == 'refs/heads/main'

@@ -1,5 +1,8 @@
 name: test
 on: push
+permissions:
+  contents: read
+
 jobs:
   node:
     name: Node.js v${{ matrix.node-version }}
