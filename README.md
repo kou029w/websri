@@ -38,7 +38,7 @@ console.log(integrityMetadata.toString());
 // sha256-MV9b23bQeMQ7isAGTkoBZGErH853yGk0W/yUx1iU7dM=
 ```
 
-### Signature-based Integrity (experimental)
+### Signature-based Integrity
 
 [Signature-based Integrity](https://wicg.github.io/signature-based-sri/) with an Ed25519 public key:
 

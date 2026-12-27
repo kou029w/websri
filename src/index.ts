@@ -21,14 +21,12 @@ export const supportedHashAlgorithms = {
 /**
  * Represents the available signature algorithms used for Signature-based Integrity.
  * @see {@link https://wicg.github.io/signature-based-sri/#parsing}
- * @experimental
  */
 export type SignatureAlgorithm = "ed25519";
 
 /**
  * A constant object defining the supported signature algorithms and their corresponding string
  * representations in Web Crypto APIs.
- * @experimental
  */
 export const supportedSignatureAlgorithms = {
   /** Ed25519 signature algorithm */
@@ -242,7 +240,6 @@ export function createIntegrityMetadata(
  * @param opt Optional additional attributes.
  * @returns A promise that resolves to an `IntegrityMetadata` object.
  * @throws {TypeError} If the key is not an Ed25519 public key.
- * @experimental
  * @example
  * ```js
  * const { publicKey } = await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"]);
@@ -397,7 +394,6 @@ export class IntegrityMetadataSet {
   /**
    * The subset of hash-based integrity metadata.
    * @see {@link https://wicg.github.io/signature-based-sri/#parsing}
-   * @experimental
    */
   get hashes(): IntegrityMetadataSet {
     return this.#filter(({ alg }) => alg in supportedHashAlgorithms);
@@ -408,7 +404,6 @@ export class IntegrityMetadataSet {
    *
    * If both `hashes` and `signatures` are non-empty, a resource is required to satisfy both.
    * @see {@link https://wicg.github.io/signature-based-sri/#matching}
-   * @experimental
    */
   get signatures(): IntegrityMetadataSet {
     return this.#filter(({ alg }) => alg in supportedSignatureAlgorithms);
