@@ -63,6 +63,17 @@ set.hashes; // sha256-...
 set.signatures; // ed25519-...
 ```
 
+Import the public key to verify a signature:
+
+```ts
+import { importPublicKey } from "websri";
+
+for (const integrityMetadata of set.signatures) {
+  const publicKey = await importPublicKey(integrityMetadata);
+  await crypto.subtle.verify("Ed25519", publicKey, signature, data);
+}
+```
+
 `websri` handles integrity metadata only. `match()` compares public keys and does not verify the `Signature` header of a response. If both `hashes` and `signatures` are non-empty, a resource is required to satisfy both.
 
 ## Documentation

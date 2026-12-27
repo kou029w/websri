@@ -295,8 +295,43 @@ async function createSignatureIntegrityMetadata(
   return new IntegrityMetadata({ alg: "ed25519", val, opt });
 }
 
+/**
+ * Asynchronously imports the public key of signature-based integrity metadata as a `CryptoKey`,
+ * which can be used with `crypto.subtle.verify()`.
+ * @see {@link https://wicg.github.io/signature-based-sri/}
+ * @param integrity The signature-based integrity metadata, which can be a string or object.
+ * @returns A promise that resolves to an Ed25519 public key.
+ * @throws {TypeError} If the integrity metadata is not signature-based.
+ * @example
+ * ```js
+ * const publicKey = await importPublicKey("ed25519-JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=");
+ * const verified = await crypto.subtle.verify("Ed25519", publicKey, signature, data);
+ * ```
+ */
+export async function importPublicKey(
+  integrity: IntegrityMetadataLike | string,
+): Promise<CryptoKey> {
+  const { alg, val } = new IntegrityMetadata(integrity);
+
+  if (!(alg in supportedSignatureAlgorithms)) {
+    throw new TypeError("The integrity metadata must be signature-based.");
+  }
+
+  return crypto.subtle.importKey(
+    "raw",
+    decodeBase64(val),
+    supportedSignatureAlgorithms[alg as SignatureAlgorithm],
+    true,
+    ["verify"],
+  );
+}
+
 function encodeBase64(data: ArrayBuffer): string {
   return btoa(String.fromCharCode(...new Uint8Array(data)));
+}
+
+function decodeBase64(data: string): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
 }
 
 /**

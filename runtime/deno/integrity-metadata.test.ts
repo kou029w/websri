@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { createIntegrityMetadata } from "../../src/index.ts";
+import { createIntegrityMetadata, importPublicKey } from "../../src/index.ts";
 
 Deno.test("createIntegrityMetadata()", async () => {
   const res = new Response("Hello, world!");
@@ -30,4 +30,12 @@ Deno.test("createIntegrityMetadata() with Ed25519 public key", async () => {
     integrityMetadata.toString(),
     "ed25519-JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=",
   );
+});
+
+Deno.test("importPublicKey()", async () => {
+  const integrity = "ed25519-JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=";
+  const publicKey = await importPublicKey(integrity);
+  const integrityMetadata = await createIntegrityMetadata(publicKey);
+
+  assertEquals(integrityMetadata.toString(), integrity);
 });
