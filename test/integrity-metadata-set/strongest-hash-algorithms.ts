@@ -37,3 +37,14 @@ sha512-wVJ82JPBJHc9gRkRlwyP5uhX1t9dySJr2KFgYUwM2WOk3eorlLt9NgIe+dhl1c6ilKgt1JoLs
 
   assert.deepEqual(integrityMetadataSet.strongestHashAlgorithms, ["sha384"]);
 });
+
+test("signature algorithms are not included", function () {
+  const integrityMetadataSet = new IntegrityMetadataSet(`
+ed25519-JrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=
+sha256-MV9b23bQeMQ7isAGTkoBZGErH853yGk0W/yUx1iU7dM=
+sha384-VbxVaw0v4Pzlgrpf4Huq//A1ZTY4x6wNVJTCpkwL6hzFczHHwSpFzbyn9MNKCJ7r
+ed25519-xDnP380zcL4rJ76rXYjeHlfMyPZEOqpJYjsjEppbuXE=
+`);
+
+  assert.deepEqual(integrityMetadataSet.strongestHashAlgorithms, ["sha384"]);
+});
