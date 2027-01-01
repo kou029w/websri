@@ -39,8 +39,8 @@
   },
   "devDependencies": {
     "@tsconfig/node-lts": "26.0.1",
-    "@types/node": "26.6.11",
-    "changie": "1.26.0",
-    "typescript": "7.0.2"
+    "@types/node": "26.6.12",
+    "changie": "1.27.0",
+    "typescript": "7.1.2"
   }
 }
